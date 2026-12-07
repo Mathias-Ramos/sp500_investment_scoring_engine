@@ -85,14 +85,6 @@ WIKIPEDIA (S&P 500)   YAHOO FINANCE API
 └─────────────────────────────────────┘
 ```
 
-### Décomposition dbt (architecture en médaillon)
-
-| Médaillon | Couche dbt | Modèles | Rôle |
-|---|---|---|---|
-| 🥉 Bronze | `staging` | **8** | Standardisation et typage des sources brutes Snowflake |
-| 🥈 Silver | `intermediate` | **3** | Calcul des KPIs, normalisation par industrie, scoring, tendance |
-| 🥇 Gold | `marts` | **4** | Agrégats de restitution pour Power BI |
-
 ## 🛠️ Approche analytique
 
 1. **Extraire** : scraper la liste des constituants S&P 500 (Wikipedia), puis collecter via yfinance les états financiers, le bilan, les cash-flows, les prix quotidiens, les métriques de valorisation, l'EPS TTM et les estimations analystes.
@@ -123,6 +115,43 @@ Le score final est la combinaison pondérée :
 
 *(pondérations ajustables dans `int_score.sql` ; les comparaisons de P/E sont relatives à l'industrie, pas en valeur absolue.)*
 
+
+## 📖 Documentation
+
+La structure, les tests et les descriptions des colonnes ont été rédigés au fur et à mesure. Le site de documentation reflète le travail déjà accompli :
+
+→ https://mathias-ramos.github.io/sp500_investment_scoring_engine/
+
+Le site indique :
+
+- Le graphe complet de lineage (raw → staging → intermediate → marts)
+- Les descriptions des modèles et des colonnes issues des fichiers YAML
+- Les colonnes associées à des tests
+
+Ces mêmes descriptions sont présentes dans l'entrepôt lui-même — persist_docs les transfère dans Unity Catalog, ce qui permet à Catalog Explorer de les afficher juste à côté des données.
+
+Traduit avec DeepL.com (version gratuite)
+
+
+## ⚙️ Reproduire le projet
+
+```bash
+# 1. Environnement Python
+uv sync
+
+# 2. Collecte des données
+python scripts/get_companies.py
+python scripts/financial_data.py
+
+# 3. Chargement S3 → Snowflake (identifiants AWS dans .env)
+#    Exécuter ddl/resources.sql puis ddl/ddl.sql
+
+# 4. Transformations dbt
+cd analytics && dbt build
+
+# 5. Dashboard : connecter Power BI aux marts Snowflake
+```
+
 ## 📁 Structure du répertoire
 
 ```text
@@ -141,38 +170,10 @@ Le score final est la combinaison pondérée :
 │   └── resources.sql               # Stage S3, file format, COPY INTO
 │
 ├── analytics/                      # Projet dbt
-│   ├── models/
-│   │   ├── staging/                # 8 modèles : sources standardisées
-│   │   ├── intermediate/           # 3 modèles : KPIs, scoring, tendance
-│   │   └── marts/                  # 4 modèles : restitution Power BI
-│   ├── dbt_project.yml
-│   └── sources.yml
+│   ├── models/                     # staging → intermediate → marts
+│   ├── tests/                      # singular + custom generic
 │
-├── img/
-│   └── powerbi_dashboard.md        # Spécification du dashboard Power BI
-│
-├── pyproject.toml                  # Python 3.14, uv, pandas, yfinance, dbt
-├── .env.example
-└── README.md
-```
-
-## ⚙️ Pour reproduire le projet
-
-```bash
-# 1. Environnement Python
-uv sync
-
-# 2. Collecte des données
-python scripts/get_companies.py
-python scripts/financial_data.py
-
-# 3. Chargement S3 → Snowflake (identifiants AWS dans .env)
-#    Exécuter ddl/resources.sql puis ddl/ddl.sql
-
-# 4. Transformations dbt
-cd analytics && dbt build
-
-# 5. Dashboard : connecter Power BI aux marts Snowflake
+└──  img/                           # Images du README
 ```
 
 ## ⏩ Prochaines étapes
