@@ -1,0 +1,162 @@
+version: 2
+
+models:
+  - name: mart_peers
+    description: "Mart listing peer companies within the same sector as a selected company, with the KPIs used for peer comparison."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [ticker, peer_ticker]
+    columns:
+      - name: ticker
+        description: "The stock ticker symbol of the selected company."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_companies')
+                field: ticker
+      - name: peer_ticker
+        description: "The stock ticker symbol of the peer company."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_companies')
+                field: ticker
+      - name: peer_name
+        description: "The name of the peer company."
+      - name: peer_industry
+        description: "The industry to which the peer company belongs."
+      - name: roic
+        description: "Return on invested capital of the peer company."
+      - name: eps_cagr_3y
+        description: "3-year compound annual growth rate of earnings per share of the peer company."
+      - name: fcf_bubble_size
+        description: "Free cash flow of the peer company, floored at zero, used as bubble size in charts."
+      - name: is_selected
+        description: "Boolean flag indicating whether the peer is the selected company itself."
+        data_tests:
+          - not_null
+
+  - name: mart_score_detailed
+    description: "Mart unpivoting the component scores from int_score into one row per ticker and score category."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [ticker, score_cat]
+    columns:
+      - name: ticker
+        description: "The stock ticker symbol of the company."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_companies')
+                field: ticker
+      - name: score_cat
+        description: "The score category ('P/E', 'Net debt', 'ROIC', 'Earnings', 'Growth', 'Technical', 'General')."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['P/E', 'Net debt', 'ROIC', 'Earnings', 'Growth', 'Technical', 'General']
+      - name: score
+        description: "The score value for the given category."
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 100
+                inclusive: true
+
+  - name: mart_score
+    description: "Mart exposing key performance indicators and the overall investment score for S&P 500 companies."
+    columns:
+      - name: ticker
+        description: "The stock ticker symbol of the company."
+        data_tests:
+          - not_null
+          - unique
+          - relationships:
+              arguments:
+                to: ref('stg_companies')
+                field: ticker
+      - name: name
+        description: "The name of the company."
+      - name: sector
+        description: "The sector to which the company belongs."
+      - name: industry
+        description: "The industry to which the company belongs."
+      - name: trailing_pe
+        description: "Trailing price-to-earnings ratio."
+      - name: forward_pe
+        description: "Forward price-to-earnings ratio."
+      - name: avg_industry_trail_pe
+        description: "Average trailing P/E ratio across the company's industry."
+      - name: avg_industry_forw_pe
+        description: "Average forward P/E ratio across the company's industry."
+      - name: net_debt_to_ebitda_ratio
+        description: "Net debt to EBITDA ratio."
+      - name: roic
+        description: "Return on invested capital."
+      - name: free_cash_flow
+        description: "Free cash flow."
+      - name: fcf_to_net_income
+        description: "Free cash flow to net income ratio."
+      - name: eps_cagr_3y
+        description: "3-year compound annual growth rate of earnings per share."
+      - name: score
+        description: "Overall investment score based on valuation, financial strength, technical trend, earnings quality, and earnings growth."
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 100
+                inclusive: true
+      - name: rank_in_industry
+        description: "Rank of the company by investment score within its industry."
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+                inclusive: true
+      - name: companies_in_industry
+        description: "Total number of companies in the company's industry."
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+                inclusive: true
+
+  - name: marts_financials
+    description: "Mart exposing yearly income statement figures per company."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [ticker, date]
+    columns:
+      - name: ticker
+        description: "The stock ticker symbol of the company."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_companies')
+                field: ticker
+      - name: date
+        description: "The date of the fiscal period."
+        data_tests:
+          - not_null
+      - name: fiscal_year
+        description: "The fiscal year derived from the period date."
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1900
+                inclusive: true
+      - name: revenue
+        description: "Total revenue for the fiscal year."
+      - name: net_income
+        description: "Net income for the fiscal year."
+      - name: net_margin
+        description: "Net income divided by revenue."
