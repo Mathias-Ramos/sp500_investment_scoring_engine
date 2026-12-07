@@ -1,0 +1,176 @@
+version: 2
+
+models:
+  - name: int_kpis
+    description: "Intermediate model to compute key performance indicators (KPIs) for S&P 500 companies."
+    columns:
+      - name: ticker
+        description: "The stock ticker symbol of the company."
+        data_tests:
+          - not_null
+          - unique
+          - relationships:
+              arguments:
+                to: ref('stg_companies')
+                field: ticker
+      - name: name
+        description: "The name of the company."
+      - name: sector
+        description: "The sector to which the company belongs."
+      - name: industry
+        description: "The industry to which the company belongs."
+      - name: trailing_pe
+        description: "Trailing P/E ratio of the company."
+      - name: forward_pe
+        description: "Forward P/E ratio of the company."
+      - name: avg_industry_trail_pe
+        description: "Average trailing P/E ratio for the industry of the company."
+      - name: avg_industry_forw_pe
+        description: "Average forward P/E ratio for the industry of the company."
+      - name: net_debt_to_ebitda_ratio
+        description: "Net debt to EBITDA ratio, indicating financial leverage."
+      - name: roic
+        description: "Return on Invested Capital (ROIC), calculated as NOPAT divided by invested capital."
+      - name: free_cash_flow
+        description: "Free cash flow, calculated as operating cash flow plus capital expenditure."
+      - name: fcf_to_net_income
+        description: "Ratio of free cash flow to net income."
+      - name: eps_cagr_3y
+        description: "Earnings per share (EPS) compound annual growth rate over 3 years. NULL when either the starting or ending EPS is negative or zero."
+
+  - name: int_score
+    description: "Intermediate model to compute a score for S&P 500 companies based on valuation, financial strength, technical trend, earnings quality, and earnings growth."
+    columns:
+      - name: ticker
+        description: "The stock ticker symbol of the company."
+        data_tests:
+          - not_null
+          - unique
+          - relationships:
+              arguments:
+                to: ref('stg_companies')
+                field: ticker
+      - name: name
+        description: "The name of the company."
+      - name: sector
+        description: "The sector to which the company belongs."
+      - name: industry
+        description: "The industry to which the company belongs."
+      - name: investment_score
+        description: "Overall investment score based on valuation, financial strength, technical trend, earnings quality, and earnings growth."
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 100
+                inclusive: true
+      - name: score_trailing_pe
+        description: "Score for trailing P/E ratio."
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 100
+                inclusive: true
+      - name: score_forward_pe
+        description: "Score for forward P/E ratio."
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 100
+                inclusive: true
+      - name: score_pe
+        description: "Combined P/E score, the average of score_trailing_pe and score_forward_pe."
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 100
+                inclusive: true
+      - name: score_trend
+        description: "Score for technical trend (0-100), taken from int_trend.trend_score on the latest date."
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 100
+                inclusive: true
+      - name: score_net_debt
+        description: "Score for net debt to EBITDA ratio."
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 100
+                inclusive: true
+      - name: score_roic
+        description: "Score for return on invested capital."
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 100
+                inclusive: true
+      - name: score_earnings_quality
+        description: "Score for earnings quality."
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 100
+                inclusive: true
+      - name: score_growth
+        description: "Score for earnings growth."
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 100
+                inclusive: true
+
+  - name: int_trend
+    description: "Intermediate model to compute the technical trend and a trend score based on the 50-week moving average."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [ticker, date]
+    columns:
+      - name: ticker
+        description: "The stock ticker symbol of the company."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_companies')
+                field: ticker
+      - name: date
+        description: "The date of the trend calculation."
+        data_tests:
+          - not_null
+      - name: close
+        description: "The closing price of the stock on the given date."
+      - name: moving_avg_50w
+        description: "The 50-week moving average of the stock price."
+      - name: trend
+        description: "The technical trend based on the 50-week moving average. It can be 'Bullish', 'Bearish', or 'Neutral'."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['Bullish', 'Bearish', 'Neutral']
+      - name: consecutive_bearish_closes
+        description: "Number of consecutive closes below the previous close, ending on this date (0 if the last close was not bearish)."
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: true
+      - name: trend_score
+        description: "Trend score (0-100): initial 50, +30 if bullish, -10 per consecutive bearish close, +0-20 depending on proximity to the 50-week SMA. Floored at 0."
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 100
+                inclusive: true

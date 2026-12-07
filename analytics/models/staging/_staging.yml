@@ -1,0 +1,273 @@
+version: 2
+
+models:
+  - name: stg_analyst_estimates
+    description: "One row per company and future period with analyst EPS estimates, revenue estimates, EPS estimate trend and revisions."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [ticker, period]
+    columns:
+      - name: ticker
+        description: "Stock market symbol."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_companies')
+                field: ticker
+      - name: period
+        description: "Future fiscal period code (e.g. 0q, +1q, 0y)."
+        data_tests:
+          - not_null
+      - name: eps_avg
+        description: "Average estimated EPS."
+      - name: eps_low
+        description: "Lowest estimated EPS."
+      - name: eps_high
+        description: "Highest estimated EPS."
+      - name: eps_year_ago
+        description: "Actual EPS one year ago."
+      - name: eps_number_of_analysts
+        description: "Number of contributing analysts for EPS."
+      - name: eps_growth
+        description: "Year-over-year EPS growth."
+      - name: revenue_avg
+        description: "Average estimated revenue (USD)."
+      - name: revenue_low
+        description: "Lowest estimated revenue (USD)."
+      - name: revenue_high
+        description: "Highest estimated revenue (USD)."
+      - name: revenue_year_ago
+        description: "Actual revenue one year ago (USD)."
+      - name: revenue_number_of_analysts
+        description: "Number of contributing analysts for revenue."
+      - name: revenue_growth
+        description: "Year-over-year revenue growth."
+      - name: trend_current
+        description: "Current EPS estimate."
+      - name: trend_7_days_ago
+        description: "EPS estimate 7 days ago."
+      - name: trend_30_days_ago
+        description: "EPS estimate 30 days ago."
+      - name: trend_60_days_ago
+        description: "EPS estimate 60 days ago."
+      - name: trend_90_days_ago
+        description: "EPS estimate 90 days ago."
+      - name: up_last_7_days
+        description: "Upward EPS revisions in the last 7 days."
+      - name: up_last_30_days
+        description: "Upward EPS revisions in the last 30 days."
+      - name: down_last_30_days
+        description: "Downward EPS revisions in the last 30 days."
+      - name: down_last_7_days
+        description: "Downward EPS revisions in the last 7 days."
+      - name: currency
+        description: "Reporting currency."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['USD']
+      - name: methodology
+        description: "Estimate methodology (e.g. adjusted, normalized)."
+
+  - name: stg_balance_sheet
+    description: "Annual balance sheet items per company."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [ticker, date]
+    columns:
+      - name: ticker
+        description: "Stock market symbol."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_companies')
+                field: ticker
+      - name: date
+        description: "Fiscal period end date."
+        data_tests:
+          - not_null
+      - name: total_debt
+        description: "Total debt (USD)."
+      - name: cash_and_equivalents
+        description: "Cash and cash equivalents (USD)."
+      - name: stockholders_equity
+        description: "Stockholders' equity (USD)."
+      - name: invested_capital
+        description: "Invested capital (USD, pre-calculated by yfinance). Used for ROIC."
+      - name: net_debt
+        description: "Net debt (USD, pre-calculated by yfinance). Used for Net Debt / EBITDA."
+      - name: total_assets
+        description: "Total assets (USD). Additional financial analysis."
+      - name: cash_and_short_term_investments
+        description: "Cash and cash equivalents plus short-term investments (USD). Alternative cash measure."
+
+  - name: stg_cashflow
+    description: "Annual cash flow items per company."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [ticker, date]
+    columns:
+      - name: ticker
+        description: "Stock market symbol."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_companies')
+                field: ticker
+      - name: date
+        description: "Fiscal period end date."
+        data_tests:
+          - not_null
+      - name: operating_cash_flow
+        description: "Operating cash flow (USD)."
+      - name: capital_expenditure
+        description: "Capital expenditure (USD, negative for outflows)."
+
+  - name: stg_companies
+    description: "One row per S&P 500 constituent (reference table)."
+    columns:
+      - name: ticker
+        description: "Stock market symbol."
+        data_tests:
+          - unique
+          - not_null
+      - name: name
+        description: "Company name."
+        data_tests:
+          - not_null
+      - name: sector
+        description: "GICS sector."
+        data_tests:
+          - not_null
+      - name: industry
+        description: "GICS industry."
+      - name: country
+        description: "Country of the company's headquarters."
+      - name: currency
+        description: "Reporting currency."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['USD']
+
+  - name: stg_income_stmt
+    description: "Annual income statement items per company."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [ticker, date]
+    columns:
+      - name: ticker
+        description: "Stock market symbol."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_companies')
+                field: ticker
+      - name: date
+        description: "Fiscal period end date."
+        data_tests:
+          - not_null
+      - name: revenue
+        description: "Total revenue (USD)."
+      - name: ebit
+        description: "Operating income / EBIT (USD)."
+      - name: ebitda
+        description: "Earnings before interest, taxes, depreciation and amortization (USD)."
+      - name: tax_provision
+        description: "Income tax provision (USD)."
+      - name: pretax_income
+        description: "Pre-tax income (USD)."
+      - name: net_income
+        description: "Net income (USD)."
+      - name: diluted_eps
+        description: "Diluted earnings per share (USD)."
+
+  - name: stg_metrics
+    description: "Historical valuation measures per company (one row per measure date)."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [ticker, date]
+    columns:
+      - name: ticker
+        description: "Stock market symbol."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_companies')
+                field: ticker
+      - name: date
+        description: "Valuation measure date."
+        data_tests:
+          - not_null
+      - name: market_cap
+        description: "Market capitalization (USD)."
+      - name: enterprise_value
+        description: "Enterprise value (USD)."
+      - name: trailing_pe
+        description: "Trailing P/E ratio."
+      - name: forward_pe
+        description: "Forward P/E ratio."
+      - name: peg_ratio
+        description: "PEG ratio (5 year expected)."
+      - name: price_sales
+        description: "Price to sales ratio."
+      - name: price_book
+        description: "Price to book ratio."
+      - name: ev_revenue
+        description: "Enterprise value to revenue ratio."
+      - name: ev_ebitda
+        description: "Enterprise value to EBITDA ratio."
+
+  - name: stg_prices_daily
+    description: "Daily stock prices."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [ticker, date]
+    columns:
+      - name: ticker
+        description: "Stock market symbol."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_companies')
+                field: ticker
+      - name: date
+        description: "Trading date."
+        data_tests:
+          - not_null
+      - name: price
+        description: "Split- and dividend-adjusted closing price, rounded to 2 decimals (USD)."
+
+  - name: stg_ttm_eps
+    description: "Trailing twelve-month earnings per share per company (one row per company and quarter-end date)."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [ticker, date]
+    columns:
+      - name: ticker
+        description: "Stock market symbol."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_companies')
+                field: ticker
+      - name: date
+        description: "Quarter-end date for the trailing twelve-month period."
+        data_tests:
+          - not_null
+      - name: ttm_eps
+        description: "Trailing twelve-month diluted earnings per share (USD)."
